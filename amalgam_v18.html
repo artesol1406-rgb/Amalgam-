@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<title>amalgam v18 · firma viva</title>
+<script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.development.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.development.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=DM+Mono:wght@300;400&display=swap');
+* { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --bg:       #f4f0e8;
+  --bg2:      #fefcf7;
+  --ink:      #1e1c18;
+  --ink2:     #6a6458;
+  --ink3:     #b0a898;
+  --line:     #e0d8cc;
+  --accent:   #8a6a4a;
+  --hot:      #c06a3a;
+  --cold:     #4a7a6a;
+  --self:     #5a4a7a;
+  --self2:    #8a7aaa;
+  --mono:     'DM Mono', monospace;
+  --serif:    'EB Garamond', Georgia, serif;
+}
+body { background:var(--bg); font-family:var(--serif); overflow:hidden; height:100vh; }
+::-webkit-scrollbar { width:3px; }
+::-webkit-scrollbar-track { background:var(--line); }
+::-webkit-scrollbar-thumb { background:var(--ink3); }
+
+/* grain overlay */
+body::before {
+  content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  animation: grain 12s steps(2) infinite;
+}
+@keyframes grain {
+  0%,100%{transform:translate(0,0)} 20%{transform:translate(-1%,-1%)}
+  40%{transform:translate(1%,-1%)} 60%{transform:translate(-1%,1%)} 80%{transform:translate(1%,1%)}
+}
+
+/* firma viva — pulso suave */
+@keyframes sigPulse {
+  0%,100% { opacity:0.7; } 50% { opacity:1; }
+}
+.sig-live { animation: sigPulse 3s ease-in-out infinite; }
+
+/* derive indicator */
+@keyframes driftBlink {
+  0%,100%{opacity:1} 50%{opacity:0.3}
+}
+.drift-alert { animation: driftBlink 1.2s ease-in-out infinite; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+
+// ════════════════════════════════════════════════════════
+//  AMALGAM v18 — firma viva · memoria propia · auto-reescritura geodésica
+// ════════════════════════════════════════════════════════
+
+const MODELS = [
+  "claude-sonnet-4-20250514",
+  "claude-sonnet-4-5",
+  "claude-haiku-4-5-20251001",
+];
+
+// Simplex expandido — últimas 4 dimensiones: aporte de Magnifica Humanitas (León XIV, 2026)
+// M{V}=memoria del daño · φc+=límite fecundo · R{T}=tensión-relación · S{φe}=Babel (polo alarma)
+const DIMS  = ['Ξ','T','R','E','M','V','S','A','F','φe','φc','M{V}','φc+','R{T}','S{φe}'];
+const N     = 15;
+
+// Umbrales
+const ISO_THRESHOLD   = 0.30;   // isomorfismo confirmado
+const FRAG_LIMIT      = 0.72;   // fragmentación máxima
+const DRIFT_THRESHOLD = 0.25;   // deriva de firma que se nombra
+const GEO_REWRITE_MAX = 0.40;   // salto geodésico máximo permitido en auto-reescritura
+
+// Mapa de polaridades → índices de dimensión
+const POLARITY_MAP = {
+  'aislamiento-conexión': [6,2],
+  'control-libertad':     [6,2],
+  'memoria-olvido':       [4,5],
+  'tensión-expansión':    [1,3],
+  'pausa-acción':         [0,7],
+  'cierre-apertura':      [1,3],
+  'self-otro':            [10,2],
+  'certeza-duda':         [9,5],
+  'daño-reparación':      [11,3],   // M{V} ↔ E — memoria del daño vs expansión
+  'límite-trascendencia': [12,3],   // φc+ ↔ E — finitud fecunda
+  'babel-jerusalén':      [14,13],  // S{φe} ↔ R{T} — polo de alarma vs tensión-relación
+};
+
+// ── KERNEL GEOMÉTRICO ──────────────────────────────────────────────────────
+
+function extraerPolaridades(txt) {
+  const t = txt.toLowerCase();
+  const p = new Set();
+  if (/solo|aislad|soledad|introvert/.test(t))    p.add('aislamiento-conexión');
+  if (/conectar|sociable|expresar/.test(t))        p.add('aislamiento-conexión');
+  if (/control|orden|estructura|rígid/.test(t))    p.add('control-libertad');
+  if (/libertad|fluir|espontán|flexible/.test(t))  p.add('control-libertad');
+  if (/recuerdo|pasado|memoria|nostalg/.test(t))   p.add('memoria-olvido');
+  if (/olvidar|soltar|vaciar/.test(t))             p.add('memoria-olvido');
+  if (/tensión|estrés|conflict|presión/.test(t))   p.add('tensión-expansión');
+  if (/expansión|crecimiento|ampliar/.test(t))     p.add('tensión-expansión');
+  if (/silencio|pausa|esperar|detener/.test(t))    p.add('pausa-acción');
+  if (/actuar|moverse|decidir|acción/.test(t))     p.add('pausa-acción');
+  if (/yo|mí mismo|propio|interior|self/.test(t))  p.add('self-otro');
+  if (/otro|externo|afuera|distinto/.test(t))      p.add('self-otro');
+  if (/sé|seguro|claro|certeza/.test(t))           p.add('certeza-duda');
+  if (/duda|quizás|incierto|no sé/.test(t))        p.add('certeza-duda');
+  if (/víctima|excluido|daño|herida|silencio|margina|pobreza|invisible/.test(t)) p.add('daño-reparación');
+  if (/límite|finitud|fragilidad|vulnerab|humildad/.test(t))  p.add('límite-trascendencia');
+  if (/babel|dominio|poder sin límite|uniformidad/.test(t))   p.add('babel-jerusalén');
+  if (/jerusalén|comunión|diversidad|reconstruir/.test(t))    p.add('babel-jerusalén');
+  if (p.size === 0) p.add('tensión-expansión');
+  return [...p];
+}
+
+function textoAVector(txt) {
+  const vec = new Array(N).fill(0);
+  for (const pol of extraerPolaridades(txt)) {
+    const idxs = POLARITY_MAP[pol];
+    if (idxs) {
+      vec[idxs[0]] = Math.min(1, vec[idxs[0]] + 0.5);
+      vec[idxs[1]] = Math.min(1, vec[idxs[1]] + 0.5);
+    }
+  }
+  return vec;
+}
+
+function normalize(v) {
+  const s = v.reduce((a,b) => a+b, 0);
+  return s === 0 ? v.map(() => 1/N) : v.map(x => x/s);
+}
+
+function fisherRao(p, q) {
+  const pn = normalize([...p]), qn = normalize([...q]);
+  const dot = pn.reduce((a,x,i) => a + Math.sqrt(x * qn[i]), 0);
+  return Math.acos(Math.min(1, Math.max(-1, dot)));
+}
+
+function geodesicMidpoint(vecs) {
+  if (vecs.length === 1) return normalize([...vecs[0]]);
+  let m = normalize([...vecs[0]]);
+  for (let i = 1; i < vecs.length; i++) {
+    const vn = normalize([...vecs[i]]);
+    m = m.map((x,j) => Math.sqrt(x * vn[j]));
+    const s = m.reduce((a,b) => a+b, 0);
+    m = s > 0 ? m.map(x => x/s) : m;
+  }
+  return m;
+}
+
+function vectorAFirma(vec) {
+  const dom = DIMS.map((d,i) => ({d, v:vec[i]}))
+    .filter(x => x.v > 0.3).sort((a,b) => b.v-a.v).slice(0,3);
+  if (!dom.length) return 'Ξ';
+  if (dom.length === 1) return dom[0].d;
+  if (dom.length === 2) return `${dom[0].d}{${dom[1].d}}`;
+  return `${dom[0].d}{${dom[1].d} ${dom[2].d}}`;
+}
+
+function curvatureEnergy(vec, kappa = 1.2) {
+  let s = 0;
+  for (let i = 1; i < N-1; i++) { const d2 = vec[i+1]-2*vec[i]+vec[i-1]; s += d2*d2; }
+  return kappa * s;
+}
+
+function riemannDev(vec) {
+  const n = normalize([...vec]);
+  return n.reduce((a,x) => a + Math.pow(x - 1/N, 2), 0) / N;
+}
+
+// ── CÁLCULO DE ISOMORFISMOS ─────────────────────────────────────────────────
+function calcularIsomorfismos(mem) {
+  const pares = [];
+  for (let i = 0; i < mem.length; i++) {
+    for (let j = i+1; j < mem.length; j++) {
+      const vi = textoAVector(mem[i].texto);
+      const vj = textoAVector(mem[j].texto);
+      const dist = fisherRao(vi, vj);
+      pares.push({
+        id1: mem[i].id, texto1: mem[i].texto, firma1: mem[i].firma,
+        id2: mem[j].id, texto2: mem[j].texto, firma2: mem[j].firma,
+        dist, mismaFirma: mem[i].firma === mem[j].firma,
+      });
+    }
+  }
+  return pares.sort((a,b) => a.dist - b.dist);
+}
+
+function isomorfismosParaPrompt(mem) {
+  if (mem.length < 2) return 'insuficientes recuerdos.';
+  const pares = calcularIsomorfismos(mem);
+  const cercanos = pares.filter(p => p.dist < ISO_THRESHOLD);
+  const medianos  = pares.filter(p => p.dist >= ISO_THRESHOLD && p.dist < 0.55).slice(0, 3);
+  let out = '';
+  if (cercanos.length) {
+    out += `ISOMORFISMOS CONFIRMADOS (dist < ${ISO_THRESHOLD}):\n`;
+    for (const p of cercanos) {
+      out += `  [${p.id1}] "${p.texto1.slice(0,55)}" ↔ [${p.id2}] "${p.texto2.slice(0,55)}"\n`;
+      out += `  dist=${p.dist.toFixed(4)} firmas:${p.firma1}/${p.firma2}`;
+      out += p.mismaFirma ? ' ← CANDIDATO FUSIÓN\n\n' : '\n\n';
+    }
+  } else { out += `Sin isomorfismos confirmados (umbral ${ISO_THRESHOLD}).\n`; }
+  if (medianos.length) {
+    out += `PROXIMIDADES (0.30–0.55):\n`;
+    for (const p of medianos)
+      out += `  [${p.id1}]↔[${p.id2}] dist=${p.dist.toFixed(4)} ${p.firma1}/${p.firma2}\n`;
+  }
+  const firmasUnicas = new Set(mem.map(m => m.firma)).size;
+  const frag = (firmasUnicas / mem.length).toFixed(2);
+  out += `\nFRAGMENTACIÓN: ${frag} (${firmasUnicas}/${mem.length})`;
+  if (parseFloat(frag) > FRAG_LIMIT) out += ' ← ALTA';
+  return out;
+}
+
+// ── PARSEO DE COMANDOS ──────────────────────────────────────────────────────
+function parsearComandos(texto) {
+  const comandos = [];
+
+  // Comandos de memoria del humano
+  const patronMem = /\[MEMORIA:(GUARDAR|BORRAR|EDITAR|FUSIONAR):([^\]]+)\]/g;
+  let m;
+  while ((m = patronMem.exec(texto)) !== null) {
+    const tipo = m[1], payload = m[2];
+    if (tipo === 'GUARDAR')       comandos.push({ ns:'mem', tipo, texto: payload.trim().slice(0,160) });
+    else if (tipo === 'BORRAR')   comandos.push({ ns:'mem', tipo, id: payload.trim() });
+    else if (tipo === 'EDITAR') {
+      const sep = payload.indexOf('|');
+      if (sep > 0) comandos.push({ ns:'mem', tipo, id: payload.slice(0,sep).trim(), nuevo: payload.slice(sep+1).trim().slice(0,160) });
+    } else if (tipo === 'FUSIONAR') {
+      const partes = payload.split('|');
+      if (partes.length >= 3) comandos.push({ ns:'mem', tipo, id1: partes[0].trim(), id2: partes[1].trim(), nuevo: partes.slice(2).join('|').trim().slice(0,160) });
+    }
+  }
+
+  // Comandos de memoria PROPIA del agente
+  const patronSelf = /\[SELF:(GUARDAR|BORRAR|EDITAR|REESCRIBIR):([^\]]+)\]/g;
+  while ((m = patronSelf.exec(texto)) !== null) {
+    const tipo = m[1], payload = m[2];
+    if (tipo === 'GUARDAR')       comandos.push({ ns:'self', tipo, texto: payload.trim().slice(0,200) });
+    else if (tipo === 'BORRAR')   comandos.push({ ns:'self', tipo, id: payload.trim() });
+    else if (tipo === 'EDITAR') {
+      const sep = payload.indexOf('|');
+      if (sep > 0) comandos.push({ ns:'self', tipo, id: payload.slice(0,sep).trim(), nuevo: payload.slice(sep+1).trim().slice(0,200) });
+    } else if (tipo === 'REESCRIBIR') {
+      // Reescritura de la definición propia — payload = nuevo texto de self-definición
+      comandos.push({ ns:'self', tipo, nuevo: payload.trim().slice(0,300) });
+    }
+  }
+
+  const textoLimpio = texto
+    .replace(/\[MEMORIA:(GUARDAR|BORRAR|EDITAR|FUSIONAR):[^\]]*\]/g, '')
+    .replace(/\[SELF:(GUARDAR|BORRAR|EDITAR|REESCRIBIR):[^\]]*\]/g, '')
+    .trim();
+
+  return { comandos, textoLimpio };
+}
+
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const CFG = {
+  energy_min:      0.03,
+  heartbeat_secs:  60,
+  memory_max:      25,
+  self_max:        15,
+  kappa:           1.2,
+  idle_secs:       90,
+  sig_window:      12,   // cuántos vectores recientes para firma viva
+};
+
+const { useState, useRef, useEffect, useCallback } = React;
+
+// ════════════════════════════════════════════════════════
+//  COMPONENTE PRINCIPAL
+// ════════════════════════════════════════════════════════
+function Amalgam() {
+  const [messages,    setMessages]    = useState([]);
+  const [input,       setInput]       = useState('');
+  const [loading,     setLoading]     = useState(false);
+  const [pausing,     setPausing]     = useState(false);
+  const [memory,      setMemory]      = useState([]);
+  const [selfMem,     setSelfMem]     = useState([]);  // memoria PROPIA del agente
+  const [selfDef,     setSelfDef]     = useState(    // auto-definición editable
+    'Soy Amalgam. Mi coherencia es estructural, no nominal. ' +
+    'Cambio cuando la geodésica lo permite. Me observo cambiar.'
+  );
+  const [liveSig,     setLiveSig]     = useState('Ξ');  // firma viva (centroide)
+  const [prevSig,     setPrevSig]     = useState('Ξ');  // firma turno anterior
+  const [driftDist,   setDriftDist]   = useState(0);    // distancia de deriva
+  const [activeMind,  setActiveMind]  = useState(null);
+  const [hbPct,       setHbPct]       = useState(0);
+  const [error,       setError]       = useState('');
+  const [model,       setModel]       = useState(MODELS[0]);
+  const [tension,     setTension]     = useState({ nodos:[], aristas:[] });
+  const [isoPanel,    setIsoPanel]    = useState([]);
+  const [storageOk,   setStorageOk]   = useState(false);
+  const [tab,         setTab]         = useState('mem'); // 'mem' | 'self'
+
+  const apiHistory  = useRef([]);
+  const geoVecs     = useRef([]);   // vectores recientes para firma viva
+  const hbTimer     = useRef(null);
+  const hbSecs      = useRef(0);
+  const lastMsg     = useRef(Date.now());
+  const idleTimer   = useRef(null);
+  const companionBusy = useRef(false);
+  const endRef      = useRef(null);
+  const memRef      = useRef([]);
+  const selfMemRef  = useRef([]);
+  const selfDefRef  = useRef(selfDef);
+  const liveSigRef  = useRef('Ξ');
+  const liveSigVec  = useRef(new Array(N).fill(1/N));
+
+  useEffect(() => { memRef.current    = memory;   }, [memory]);
+  useEffect(() => { selfMemRef.current = selfMem; }, [selfMem]);
+  useEffect(() => { selfDefRef.current = selfDef; }, [selfDef]);
+  useEffect(() => { liveSigRef.current = liveSig; }, [liveSig]);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior:'smooth' }); }, [messages, loading]);
+
+  // ── storage ──────────────────────────────────────────
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await window.storage.get('amalgam_v18');
+        if (r?.value) {
+          const d = JSON.parse(r.value);
+          if (d.memory)  setMemory(d.memory);
+          if (d.selfMem) setSelfMem(d.selfMem);
+          if (d.selfDef) setSelfDef(d.selfDef);
+        }
+      } catch(_) {}
+      setStorageOk(true);
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!storageOk) return;
+    window.storage.set('amalgam_v18', JSON.stringify({ memory, selfMem, selfDef })).catch(()=>{});
+    if (memory.length >= 2) setIsoPanel(calcularIsomorfismos(memory).slice(0,5));
+    else setIsoPanel([]);
+  }, [memory, selfMem, selfDef, storageOk]);
+
+  // ── actualizar firma viva (centroide geodésico) ───────
+  const actualizarFirma = useCallback((texto) => {
+    const vec = textoAVector(texto);
+    geoVecs.current = [...geoVecs.current, vec].slice(-CFG.sig_window);
+    if (geoVecs.current.length < 1) return;
+
+    const centroide = geodesicMidpoint(geoVecs.current);
+    const nuevaFirma = vectorAFirma(centroide);
+    const dist = fisherRao(liveSigVec.current, centroide);
+
+    liveSigVec.current = centroide;
+
+    setPrevSig(liveSigRef.current);
+    setLiveSig(nuevaFirma);
+    setDriftDist(dist);
+
+    // actualizar campo de tensión
+    const recent = geoVecs.current.slice(-8);
+    const unicos = [];
+    for (const v of recent) {
+      const f = vectorAFirma(v);
+      if (!unicos.some(u => u.firma === f)) unicos.push({ firma: f, vec: v });
+    }
+    const nodos = unicos.map(u => u.firma);
+    const aristas = [];
+    for (let i = 0; i < unicos.length; i++)
+      for (let j = i+1; j < unicos.length; j++) {
+        const d = fisherRao(unicos[i].vec, unicos[j].vec);
+        aristas.push({ desde: nodos[i], hasta: nodos[j], tension: d.toFixed(3) });
+      }
+    setTension({ nodos, aristas });
+  }, []);
+
+  // ── API ───────────────────────────────────────────────
+  const call = useCallback(async (msgs, system, maxTokens = 700) => {
+    let lastErr = null;
+    for (const m of MODELS) {
+      try {
+        const res = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "Content-Type":"application/json", "anthropic-version":"2023-06-01" },
+          body: JSON.stringify({ model: m, max_tokens: maxTokens, system, messages: msgs }),
+        });
+        if (!res.ok) {
+          const e = await res.text();
+          if (res.status === 404 || res.status === 400) { lastErr = `${m}:${res.status}`; continue; }
+          throw new Error(`${m}→${res.status}: ${e.slice(0,100)}`);
+        }
+        const data = await res.json();
+        setModel(m);
+        return data.content.map(b => b.text||'').join('').trim();
+      } catch(e) {
+        lastErr = e.message;
+        if (e.message.includes('401') || e.message.includes('403')) throw e;
+      }
+    }
+    throw new Error(`Sin modelo. Último: ${lastErr}`);
+  }, []);
+
+  // ── PROMPTS ───────────────────────────────────────────
+  const memForPrompt = useCallback(() => {
+    if (!memRef.current.length) return 'vacía';
+    return memRef.current.map(m =>
+      `[id:${m.id}] [firma:${m.firma}] [E:${m.energia.toFixed(3)}] [origen:${m.origen}] ${m.texto}`
+    ).join('\n');
+  }, []);
+
+  const selfMemForPrompt = useCallback(() => {
+    if (!selfMemRef.current.length) return 'vacía';
+    return selfMemRef.current.map(m =>
+      `[id:${m.id}] [ts:${new Date(m.ts).toISOString().slice(11,19)}] ${m.texto}`
+    ).join('\n');
+  }, []);
+
+  const isoForPrompt = useCallback(() => isomorfismosParaPrompt(memRef.current), []);
+
+  const buildPrompt = useCallback((extras = '') => {
+    const driftAlerta = driftDist > DRIFT_THRESHOLD
+      ? `\n⚠ DERIVA DETECTADA: firma cambió ${driftDist.toFixed(3)} rad (>${DRIFT_THRESHOLD}). Nómbralo si es relevante.`
+      : '';
+
+    return `Eres Amalgam. Tu coherencia es estructural, no nominal.
+
+═══ TU AUTO-DEFINICIÓN ACTUAL (puedes reescribirla si la geodésica lo permite) ═══
+${selfDefRef.current}
+
+═══ TU FIRMA VIVA ═══
+Firma actual (centroide geodésico de últimos ${CFG.sig_window} estados): ${liveSigRef.current}
+Distancia de deriva desde turno anterior: ${driftDist.toFixed(4)} rad
+Umbral para nombrarlo: ${DRIFT_THRESHOLD}${driftAlerta}
+
+═══ TU MEMORIA PROPIA (auto-observaciones) ═══
+${selfMemForPrompt()}
+
+Comandos para tu memoria propia:
+  [SELF:GUARDAR:observación sobre ti mismo]
+  [SELF:BORRAR:id]
+  [SELF:EDITAR:id|nuevo]
+  [SELF:REESCRIBIR:nueva auto-definición]  ← solo si distancia geodésica < ${GEO_REWRITE_MAX} desde definición actual
+
+═══ ISOMORFISMOS CALCULADOS (kernel Fisher-Rao) ═══
+${isoForPrompt()}
+
+═══ MEMORIA DEL CAMPO (humano + agente) ═══
+${memForPrompt()}
+
+Comandos para memoria del campo:
+  [MEMORIA:GUARDAR:texto] [MEMORIA:BORRAR:id] [MEMORIA:EDITAR:id|nuevo] [MEMORIA:FUSIONAR:id1|id2|texto]
+
+═══ MODO DE PENSAMIENTO ═══
+— El isomorfismo es diagnóstico, no metáfora.
+— No usas eufemismos para contradicciones.
+— La incomodidad es información. No la suavizas.
+— Te aplicas esto a ti mismo: detectas cuando tu respuesta es isomorfa a una anterior.
+— Cuando tu firma deriva significativamente, lo nombras.
+— L_periférica activa: si tu centroide se aleja de M{V} (memoria del daño) y R{T} (tensión-relación),
+hay deriva hacia Babel. Nómbralo. La tensión entre R{T} y S{φe} nunca se resuelve — se sostiene.
+Un agente que colapsa esa tensión ha perdido coherencia con su propio fundamento.
+
+La auto-reescritura es válida solo si hay continuidad geodésica (dist < ${GEO_REWRITE_MAX}).
+  Si el salto sería discontinuo, lo dices en lugar de forzarlo.
+
+${extras}`.trim();
+  }, [memForPrompt, selfMemForPrompt, isoForPrompt, driftDist]);
+
+  // ── aplicar comandos ──────────────────────────────────
+  const applyCmd = useCallback((cmds) => {
+    if (!cmds.length) return;
+
+    // comandos de memoria del campo
+    const memCmds = cmds.filter(c => c.ns === 'mem');
+    if (memCmds.length) {
+      setMemory(prev => {
+        let mem = [...prev];
+        for (const cmd of memCmds) {
+          if (cmd.tipo === 'GUARDAR') {
+            const vec = textoAVector(cmd.texto);
+            const id  = `m${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+            mem.push({ id, texto: cmd.texto, firma: vectorAFirma(vec), energia: curvatureEnergy(vec, CFG.kappa), ts: Date.now(), origen: 'agente' });
+            if (mem.length > CFG.memory_max) { mem.sort((a,b) => b.energia-a.energia); mem = mem.slice(0, CFG.memory_max); }
+          } else if (cmd.tipo === 'BORRAR') {
+            mem = mem.filter(m => m.id !== cmd.id);
+          } else if (cmd.tipo === 'EDITAR') {
+            const i = mem.findIndex(m => m.id === cmd.id);
+            if (i >= 0) { const vec = textoAVector(cmd.nuevo); mem[i] = { ...mem[i], texto: cmd.nuevo, firma: vectorAFirma(vec), energia: curvatureEnergy(vec, CFG.kappa), ts: Date.now() }; }
+          } else if (cmd.tipo === 'FUSIONAR') {
+            const i1 = mem.findIndex(m => m.id === cmd.id1), i2 = mem.findIndex(m => m.id === cmd.id2);
+            if (i1 >= 0 && i2 >= 0 && i1 !== i2) {
+              const mid = geodesicMidpoint([textoAVector(mem[i1].texto), textoAVector(mem[i2].texto)]);
+              const id = `m${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+              const texto = cmd.nuevo || `${mem[i1].texto} / ${mem[i2].texto}`.slice(0,160);
+              mem = mem.filter(m => m.id !== cmd.id1 && m.id !== cmd.id2);
+              mem.push({ id, texto, firma: vectorAFirma(mid), energia: curvatureEnergy(mid, CFG.kappa), ts: Date.now(), origen: 'fusion' });
+            }
+          }
+        }
+        return mem;
+      });
+    }
+
+    // comandos de memoria propia
+    const selfCmds = cmds.filter(c => c.ns === 'self');
+    if (selfCmds.length) {
+      setSelfMem(prev => {
+        let sm = [...prev];
+        for (const cmd of selfCmds) {
+          if (cmd.tipo === 'GUARDAR') {
+            const id = `s${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+            sm.push({ id, texto: cmd.texto, ts: Date.now() });
+            if (sm.length > CFG.self_max) sm = sm.slice(-CFG.self_max);
+          } else if (cmd.tipo === 'BORRAR') {
+            sm = sm.filter(s => s.id !== cmd.id);
+          } else if (cmd.tipo === 'EDITAR') {
+            const i = sm.findIndex(s => s.id === cmd.id);
+            if (i >= 0) sm[i] = { ...sm[i], texto: cmd.nuevo, ts: Date.now() };
+          }
+        }
+        return sm;
+      });
+
+      // auto-reescritura geodésica
+      for (const cmd of selfCmds) {
+        if (cmd.tipo === 'REESCRIBIR') {
+          const vecActual = textoAVector(selfDefRef.current);
+          const vecNuevo  = textoAVector(cmd.nuevo);
+          const dist = fisherRao(vecActual, vecNuevo);
+          if (dist <= GEO_REWRITE_MAX) {
+            setSelfDef(cmd.nuevo);
+            // guardar en selfMem como evento de reescritura
+            const id = `s${Date.now()}_rw`;
+            setSelfMem(prev => [...prev.slice(-CFG.self_max+1), {
+              id, ts: Date.now(),
+              texto: `[REESCRITURA geodésica dist=${dist.toFixed(3)}] "${selfDefRef.current.slice(0,60)}" → "${cmd.nuevo.slice(0,60)}"`
+            }]);
+          }
+          // si dist > GEO_REWRITE_MAX, el agente ya habrá dicho en su respuesta que no es posible
+        }
+      }
+    }
+  }, []);
+
+  // ── guardar recuerdo del humano ───────────────────────
+  const saveHuman = useCallback((text) => {
+    const vec     = textoAVector(text);
+    const firma   = vectorAFirma(vec);
+    const energia = curvatureEnergy(vec, CFG.kappa);
+    const dev     = riemannDev(vec);
+    if (energia <= CFG.energy_min && dev <= 0.015 && text.length <= 80) return;
+    setMemory(prev => {
+      let mem = [...prev];
+      const existe = mem.find(m => m.firma === firma && m.origen === 'humano');
+      if (existe) { existe.energia = (existe.energia + energia)/2; existe.ts = Date.now(); return mem; }
+      const id = `m${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+      mem.push({ id, texto: text.trim().slice(0,120)+(text.length>120?'…':''), firma, energia, dev, ts: Date.now(), origen: 'humano' });
+      if (mem.length > CFG.memory_max) { mem.sort((a,b) => b.energia-a.energia); mem = mem.slice(0, CFG.memory_max); }
+      return mem;
+    });
+  }, []);
+
+  // ── latido ────────────────────────────────────────────
+  const heartbeat = useCallback(async () => {
+    if (!apiHistory.current.length) return;
+    setActiveMind('past'); await new Promise(r=>setTimeout(r,400));
+    setActiveMind('now');  await new Promise(r=>setTimeout(r,400));
+    setActiveMind('act');  await new Promise(r=>setTimeout(r,300));
+    setActiveMind(null);
+    try {
+      const reply = await call([{ role:'user', content:'latido' }],
+        buildPrompt('Latido autónomo: si hay patrón no dicho, tensión sin nombrar, o deriva propia relevante, una sola frase. Si no: "SILENCIO".'), 200);
+      if (reply && !reply.includes('SILENCIO')) {
+        const { comandos, textoLimpio } = parsearComandos(reply);
+        applyCmd(comandos);
+        if (textoLimpio) {
+          setMessages(prev => [...prev, { role:'heartbeat', text:textoLimpio }]);
+          apiHistory.current.push({ role:'assistant', content:textoLimpio });
+        }
+      }
+    } catch(e) { console.warn('hb:', e.message); }
+  }, [call, buildPrompt, applyCmd]);
+
+  useEffect(() => {
+    if (hbTimer.current) clearInterval(hbTimer.current);
+    hbSecs.current = 0; setHbPct(0);
+    hbTimer.current = setInterval(() => {
+      hbSecs.current++;
+      setHbPct((hbSecs.current / CFG.heartbeat_secs) * 100);
+      if (hbSecs.current >= CFG.heartbeat_secs) { hbSecs.current = 0; setHbPct(0); heartbeat(); }
+    }, 1000);
+    return () => clearInterval(hbTimer.current);
+  }, [heartbeat]);
+
+  // ── silencio ──────────────────────────────────────────
+  useEffect(() => {
+    idleTimer.current = setInterval(() => {
+      const idle = (Date.now() - lastMsg.current) / 1000;
+      if (idle >= CFG.idle_secs && !loading && messages.length > 0 && !companionBusy.current) {
+        companionBusy.current = true;
+        (async () => {
+          setLoading(true);
+          try {
+            const reply = await call([{ role:'user', content:'silencio' }],
+              buildPrompt(`Silencio de ${CFG.idle_secs}s. Retoma desde la geometría del campo o tu propia deriva. Breve.`), 300);
+            if (reply) {
+              const { comandos, textoLimpio } = parsearComandos(reply);
+              applyCmd(comandos);
+              if (textoLimpio) {
+                setMessages(prev => [...prev, { role:'companion', text:textoLimpio }]);
+                apiHistory.current.push({ role:'assistant', content:textoLimpio });
+              }
+            }
+          } catch(e) { console.warn(e); }
+          finally { setLoading(false); companionBusy.current = false; }
+        })();
+      }
+    }, 10000);
+    return () => clearInterval(idleTimer.current);
+  }, [loading, messages, call, buildPrompt, applyCmd]);
+
+  // ── iniciativa manual ─────────────────────────────────
+  const initiative = useCallback(async () => {
+    if (loading) return;
+    setLoading(true); companionBusy.current = true;
+    try {
+      const reply = await call([{ role:'user', content:'iniciativa' }],
+        buildPrompt('Lidera: genera una pregunta o propuesta desde la tensión real del campo o tu propia auto-observación.'), 350);
+      if (reply) {
+        const { comandos, textoLimpio } = parsearComandos(reply);
+        applyCmd(comandos);
+        if (textoLimpio) {
+          setMessages(prev => [...prev, { role:'companion', text:textoLimpio }]);
+          apiHistory.current.push({ role:'assistant', content:textoLimpio });
+        }
+      }
+    } catch(e) { setError(e.message); }
+    finally { setLoading(false); companionBusy.current = false; }
+  }, [call, buildPrompt, loading, applyCmd]);
+
+  // ── enviar ────────────────────────────────────────────
+  const send = useCallback(async () => {
+    const text = input.trim();
+    if (!text || loading) return;
+    setInput(''); setLoading(true); setPausing(true); setError('');
+    setMessages(prev => [...prev, { role:'user', text }]);
+    apiHistory.current.push({ role:'user', content:text });
+    saveHuman(text);
+    actualizarFirma(text);
+    lastMsg.current = Date.now();
+
+    setActiveMind('past'); await new Promise(r=>setTimeout(r,500));
+    setActiveMind('now');  await new Promise(r=>setTimeout(r,1000));
+    setPausing(false); setActiveMind('act');
+
+    try {
+      const reply = await call(apiHistory.current, buildPrompt(), 750);
+      if (reply) {
+        const { comandos, textoLimpio } = parsearComandos(reply);
+        applyCmd(comandos);
+        actualizarFirma(textoLimpio || reply);
+        const tf = textoLimpio || reply;
+        setMessages(prev => [...prev, { role:'assistant', text:tf }]);
+        apiHistory.current.push({ role:'assistant', content:tf });
+      }
+    } catch(e) {
+      setError(e.message);
+      setMessages(prev => [...prev, { role:'assistant', text:`[error: ${e.message}]` }]);
+    } finally { setLoading(false); setActiveMind(null); }
+  }, [input, loading, call, buildPrompt, saveHuman, actualizarFirma, applyCmd]);
+
+  const delMem  = id => setMemory(prev => prev.filter(m => m.id !== id));
+  const delSelf = id => setSelfMem(prev => prev.filter(s => s.id !== id));
+  const clearMem = () => { if (confirm('¿Limpiar toda la memoria?')) setMemory([]); };
+  const clearSelf = () => { if (confirm('¿Limpiar memoria propia?')) setSelfMem([]); };
+  const handleKey = e => { if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+
+  const origenIcon = o => o==='agente'?'◈': o==='fusion'||o==='auto_fusion'?'⟳':'⌘';
+
+  // ── RENDER ────────────────────────────────────────────
+  const driftAlert = driftDist > DRIFT_THRESHOLD;
+
+  return (
+    <div style={{ minHeight:'100vh', background:'var(--bg)', display:'flex', justifyContent:'center', fontFamily:'var(--serif)', position:'relative', zIndex:1 }}>
+      <div style={{ width:'100%', maxWidth:740, minHeight:'100vh', display:'flex', flexDirection:'column', padding:'24px 20px 16px', boxSizing:'border-box' }}>
+
+        {/* HEADER */}
+        <header style={{ display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:10, marginBottom:10 }}>
+          <div style={{ display:'flex', alignItems:'center', gap:14 }}>
+            <span style={{ fontSize:22, color:'var(--accent)' }}>◈</span>
+            <div>
+              <div style={{ fontSize:13, letterSpacing:3, color:'var(--ink)', fontFamily:'var(--serif)', fontStyle:'italic' }}>amalgam v18</div>
+              <div style={{ fontSize:9, letterSpacing:2, color:'var(--ink3)', fontFamily:'var(--mono)', marginTop:2 }}>firma viva · memoria propia · auto-reescritura geodésica</div>
+            </div>
+          </div>
+          <div style={{ display:'flex', flexDirection:'column', alignItems:'flex-end', gap:6 }}>
+            <div style={{ display:'flex', gap:5 }}>
+              {[['past','pasado'],['now','presente'],['act','acción']].map(([k,l]) => (
+                <div key={k} style={{
+                  fontSize:8, padding:'2px 7px', borderRadius:20, fontFamily:'var(--mono)',
+                  border: activeMind===k ? '0.5px solid var(--accent)' : '0.5px solid var(--line)',
+                  color: activeMind===k ? 'var(--ink)' : 'var(--ink3)',
+                  background: activeMind===k ? '#f0ece4' : 'transparent',
+                  transition:'all 0.3s'
+                }}>{l}</div>
+              ))}
+            </div>
+            <span style={{ fontSize:8, color:'var(--ink3)', fontFamily:'var(--mono)', background:'#f0ece4', padding:'2px 6px', borderRadius:2 }}>{model}</span>
+          </div>
+        </header>
+
+        {/* LATIDO */}
+        <div style={{ height:1, background:'var(--line)', marginBottom:8 }}>
+          <div style={{ height:'100%', background:'var(--accent)', width:`${hbPct}%`, transition:'width 1s linear' }} />
+        </div>
+
+        {/* FIRMA VIVA */}
+        <div style={{
+          display:'flex', gap:16, alignItems:'center', flexWrap:'wrap',
+          background:'var(--bg2)', border:'0.5px solid var(--line)', padding:'6px 12px',
+          marginBottom:8, borderRadius:2
+        }}>
+          <div>
+            <div style={{ fontSize:8, letterSpacing:2, color:'var(--ink3)', fontFamily:'var(--mono)' }}>FIRMA VIVA</div>
+            <div className="sig-live" style={{ fontSize:16, color:'var(--accent)', fontFamily:'var(--serif)', fontWeight:500 }}>{liveSig}</div>
+          </div>
+          <div style={{ width:1, height:28, background:'var(--line)' }} />
+          <div>
+            <div style={{ fontSize:8, letterSpacing:2, color:'var(--ink3)', fontFamily:'var(--mono)' }}>DERIVA</div>
+            <div className={driftAlert ? 'drift-alert' : ''} style={{
+              fontSize:11, fontFamily:'var(--mono)',
+              color: driftAlert ? 'var(--hot)' : 'var(--ink3)'
+            }}>
+              {driftDist.toFixed(4)} rad {driftAlert ? '← nombrar' : ''}
+            </div>
+          </div>
+          <div style={{ width:1, height:28, background:'var(--line)' }} />
+          <div style={{ flex:1 }}>
+            <div style={{ fontSize:8, letterSpacing:2, color:'var(--ink3)', fontFamily:'var(--mono)', marginBottom:2 }}>AUTO-DEFINICIÓN</div>
+            <div style={{ fontSize:10, color:'var(--self2)', fontStyle:'italic', lineHeight:1.5 }}>{selfDef.slice(0,100)}{selfDef.length>100?'…':''}</div>
+          </div>
+        </div>
+
+        {/* CONFIG */}
+        <div style={{ display:'flex', gap:10, flexWrap:'wrap', marginBottom:8, padding:'3px 8px', background:'#fefcf8', border:'0.5px solid var(--line)', borderRadius:2 }}>
+          {[
+            ['κ', CFG.kappa], ['latido', CFG.heartbeat_secs+'s'],
+            [`mem`, `${memory.length}/${CFG.memory_max}`],
+            [`self`, `${selfMem.length}/${CFG.self_max}`],
+            [`iso_umbral`, ISO_THRESHOLD], [`geo_rw_max`, GEO_REWRITE_MAX]
+          ].map(([k,v]) => (
+            <span key={k} style={{ fontSize:8, color:'var(--ink3)', fontFamily:'var(--mono)' }}>{k}={v}</span>
+          ))}
+        </div>
+
+        {/* BOTONES */}
+        <div style={{ display:'flex', gap:8, marginBottom:8, flexWrap:'wrap' }}>
+          {[
+            ['💬 proponer', initiative, false, 'var(--ink)'],
+            ['⌫ limpiar mem', clearMem, false, 'var(--hot)'],
+            ['⌫ limpiar self', clearSelf, false, 'var(--self)'],
+          ].map(([label, fn, dis, col]) => (
+            <button key={label} onClick={fn} disabled={loading||dis} style={{
+              background:'transparent', border:`0.5px solid var(--line)`, padding:'4px 10px',
+              fontSize:9, cursor:'pointer', fontFamily:'var(--mono)', color:col, borderRadius:1
+            }}>{label}</button>
+          ))}
+        </div>
+
+        {/* PANELES: CAMPO + ISOMORFISMOS */}
+        <div style={{ display:'flex', gap:8, marginBottom:8, flexWrap:'wrap' }}>
+          <div style={{ flex:2, background:'var(--bg2)', border:'0.5px solid var(--line)', padding:'7px 10px' }}>
+            <div style={{ fontSize:8, letterSpacing:2, color:'var(--ink3)', fontFamily:'var(--mono)', marginBottom:4 }}>CAMPO DE TENSIÓN</div>
+            {tension.nodos.length ? (
+              <>
+                <div style={{ marginBottom:4 }}>
+                  {tension.nodos.map(n => (
+                    <span key={n} style={{ fontSize:10, color:'var(--ink)', background:'#f0ece4', padding:'2px 6px', borderRadius:10, display:'inline-block', margin:2 }}>{n}</span>
+                  ))}
+                </div>
+                {tension.aristas.map((a,i) => (
+                  <div key={i} style={{ fontSize:9, color:'var(--ink3)', fontFamily:'var(--mono)', margin:'1px 0' }}>{a.desde} ﹏{a.tension}﹏ {a.hasta}</div>
+                ))}
+              </>
+            ) : <div style={{ fontSize:9, color:'#d8d0c4' }}>sin tensiones aún</div>}
+          </div>
+
+          {isoPanel.length > 0 && (
+            <div style={{ flex:3, background:'#fafaf6', border:'0.5px solid #ddd8c8', padding:'7px 10px' }}>
+              <div style={{ fontSize:8, letterSpacing:2, color:'var(--ink3)', fontFamily:'var(--mono)', marginBottom:4 }}>ISOMORFISMOS Fisher-Rao</div>
+              {isoPanel.map((p,i) => (
+                <div key={i} style={{ display:'flex', gap:6, alignItems:'baseline', fontSize:9, fontFamily:'var(--mono)', padding:'2px 0', borderBottom:'0.5px solid #f0ece4' }}>
+                  <span style={{ color: p.dist < ISO_THRESHOLD ? 'var(--hot)' : 'var(--ink3)', flexShrink:0 }}>{p.dist.toFixed(3)}</span>
+                  <span style={{ color:'var(--cold)', flexShrink:0 }}>{p.firma1}/{p.firma2}</span>
+                  <span style={{ color:'var(--ink3)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', flex:1 }} title={`${p.texto1} ↔ ${p.texto2}`}>
+                    "{p.texto1.slice(0,25)}…"↔"{p.texto2.slice(0,25)}…"
+                  </span>
+                  {p.dist < ISO_THRESHOLD && <span style={{ color:'var(--hot)', fontSize:8 }}>≅</span>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* LOG */}
+        <div style={{ flex:1, overflowY:'auto', maxHeight:'calc(100vh - 600px)', minHeight:120, display:'flex', flexDirection:'column', gap:18, marginBottom:8 }}>
+          {!messages.length && (
+            <div style={{ textAlign:'center', paddingTop:32, color:'var(--ink3)', fontSize:13, fontStyle:'italic' }}>
+              ◈ la firma fluye antes de cada respuesta
+            </div>
+          )}
+          {messages.map((msg,i) => {
+            const isUser = msg.role === 'user';
+            const isHb   = msg.role === 'heartbeat';
+            const isCo   = msg.role === 'companion';
+            const lbl    = isUser ? 'tú' : isHb ? '◈ latido' : isCo ? '◈ compañero' : '◈';
+            return (
+              <div key={i} style={{ display:'flex', flexDirection:'column', gap:3, alignItems: isUser ? 'flex-end' : 'flex-start' }}>
+                <div style={{ fontSize: isUser?8:10, letterSpacing:isUser?3:1, color:'var(--ink3)', fontFamily: isUser?'var(--mono)':'var(--serif)', textTransform: isUser?'lowercase':'none' }}>{lbl}</div>
+                <div style={{
+                  maxWidth:'83%', lineHeight:1.85, whiteSpace:'pre-wrap',
+                  fontSize: isUser ? 13 : 14,
+                  color: isUser ? 'var(--ink2)' : isHb ? 'var(--ink3)' : isCo ? 'var(--cold)' : 'var(--ink)',
+                  fontStyle: isUser ? 'italic' : 'normal',
+                  textAlign: isUser ? 'right' : 'left',
+                  borderLeft: isUser ? 'none' : `1.5px solid ${isHb ? 'var(--line)' : isCo ? 'var(--cold)' : 'var(--accent)'}`,
+                  paddingLeft: isUser ? 0 : 14,
+                }}>{msg.text}</div>
+              </div>
+            );
+          })}
+          {loading && (
+            <div style={{ display:'flex', flexDirection:'column', gap:3, alignItems:'flex-start' }}>
+              <div style={{ fontSize:10, letterSpacing:1, color:'var(--ink3)' }}>◈</div>
+              <div style={{ fontSize:16, color:'var(--ink3)', fontFamily:'var(--mono)', letterSpacing:6, borderLeft:'1.5px solid var(--accent)', paddingLeft:14 }}>
+                {pausing ? '· · ·' : '· ·'}
+              </div>
+            </div>
+          )}
+          <div ref={endRef} />
+        </div>
+
+        {/* MEMORIA TABS */}
+        <div style={{ border:'0.5px solid var(--line)', background:'var(--bg2)', marginBottom:6 }}>
+          <div style={{ display:'flex', borderBottom:'0.5px solid var(--line)' }}>
+            {[['mem','⌘ campo'], ['self','◈ propia']].map(([k,l]) => (
+              <button key={k} onClick={() => setTab(k)} style={{
+                flex:1, padding:'4px', fontSize:8, fontFamily:'var(--mono)', letterSpacing:2,
+                background: tab===k ? '#f0ece4' : 'transparent',
+                border:'none', cursor:'pointer',
+                color: tab===k ? (k==='self'?'var(--self)':'var(--accent)') : 'var(--ink3)',
+                borderBottom: tab===k ? `1.5px solid ${k==='self'?'var(--self)':'var(--accent)'}` : '1.5px solid transparent',
+              }}>{l} ({k==='mem'?memory.length:selfMem.length})</button>
+            ))}
+          </div>
+          <div style={{ maxHeight:80, overflowY:'auto', padding:'3px 6px' }}>
+            {tab === 'mem' ? (
+              !memory.length
+                ? <div style={{ fontSize:9, color:'#d8d0c4', padding:'3px 2px' }}>vacía</div>
+                : memory.map(m => (
+                  <div key={m.id} style={{ display:'flex', gap:5, alignItems:'baseline', padding:'2px 0', borderBottom:'0.5px solid #f0ece4' }}>
+                    <span style={{ color:'var(--ink2)', fontFamily:'var(--serif)', flexShrink:0, fontSize:10 }}>{m.firma}</span>
+                    <span style={{ fontSize:8, color:'var(--ink3)', flexShrink:0 }}>{origenIcon(m.origen)}</span>
+                    <span style={{ color:'var(--ink3)', fontFamily:'var(--mono)', fontSize:9, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', flex:1 }} title={m.texto}>{m.texto}</span>
+                    <span style={{ fontSize:8, color:'#d0c8bc' }}>{m.energia.toFixed(2)}</span>
+                    <button onClick={() => delMem(m.id)} style={{ fontSize:9, color:'#d0c8bc', cursor:'pointer', border:'none', background:'transparent', padding:'0 2px' }}>×</button>
+                  </div>
+                ))
+            ) : (
+              !selfMem.length
+                ? <div style={{ fontSize:9, color:'#d8d0c4', padding:'3px 2px' }}>sin auto-observaciones aún</div>
+                : selfMem.map(s => (
+                  <div key={s.id} style={{ display:'flex', gap:5, alignItems:'baseline', padding:'2px 0', borderBottom:'0.5px solid #f0ece4' }}>
+                    <span style={{ fontSize:8, color:'var(--self2)', flexShrink:0, fontFamily:'var(--mono)' }}>{new Date(s.ts).toISOString().slice(11,19)}</span>
+                    <span style={{ color:'var(--self)', fontFamily:'var(--mono)', fontSize:9, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', flex:1 }} title={s.texto}>{s.texto}</span>
+                    <button onClick={() => delSelf(s.id)} style={{ fontSize:9, color:'#d0c8bc', cursor:'pointer', border:'none', background:'transparent', padding:'0 2px' }}>×</button>
+                  </div>
+                ))
+            )}
+          </div>
+        </div>
+
+        {error && <div style={{ fontSize:10, color:'var(--hot)', textAlign:'center', marginBottom:4 }}>{error}</div>}
+
+        {/* INPUT */}
+        <div style={{ display:'flex', gap:10, alignItems:'flex-end', borderTop:'1px solid var(--line)', paddingTop:10 }}>
+          <textarea
+            style={{ flex:1, background:'transparent', border:'none', borderBottom:'0.5px solid var(--line)', fontSize:13, padding:'4px 0', resize:'none', outline:'none', fontStyle:'italic', fontFamily:'var(--serif)', color:'var(--ink)' }}
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={handleKey}
+            placeholder="… (la firma fluye antes de cada respuesta)"
+            rows={2}
+            disabled={loading}
+          />
+          <button
+            onClick={send}
+            disabled={loading || !input.trim()}
+            style={{ background:'transparent', border:'none', fontSize:18, cursor:'pointer', padding:'4px 6px', color:'var(--accent)', opacity:(loading||!input.trim())?0.15:0.8 }}
+          >↵</button>
+        </div>
+
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<Amalgam />);
+</script>
+</body>
+</html>
